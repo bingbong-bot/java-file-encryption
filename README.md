@@ -1,6 +1,6 @@
 # File Encryption System
 
-A JavaFX desktop application for encrypting files and managing user access.
+A JavaFX desktop application with a file encryption engine and user access controls.
 
 ## Features
 
@@ -17,6 +17,8 @@ Requires Java 11+ and Maven. See [SETUP.md](SETUP.md).
 mvn clean package
 ```
 
-## Known limitation
+## Notes
 
-Encryption uses the Java default AES mode (ECB), which can reveal patterns in data. Switching to AES-GCM is planned before any real use.
+- Files are encrypted with AES-256-GCM using a random IV, so tampering is detected.
+- Data encrypted by earlier versions (ECB mode) cannot be decrypted by this version.
+- The Encrypt and Decrypt buttons in the interface are not connected to the engine yet.
