@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- **Java Development Kit (JDK)**: Version 11 or higher
+- **Java Development Kit (JDK)**: Version 17 or higher
   - Download from [oracle.com](https://www.oracle.com/java/technologies/downloads/) or [adoptium.net](https://adoptium.net/)
 - **Maven**: Version 3.6 or higher
   - Download from [maven.apache.org](https://maven.apache.org/download.cgi)
@@ -12,14 +12,14 @@
 
 ### macOS
 ```bash
-brew install openjdk@11
+brew install openjdk@17
 # Verify installation
 java -version
 javac -version
 ```
 
 ### Windows
-1. Download JDK 11+ from [oracle.com](https://www.oracle.com/java/technologies/downloads/)
+1. Download JDK 17+ from [oracle.com](https://www.oracle.com/java/technologies/downloads/)
 2. Run the installer
 3. Add JAVA_HOME to environment variables:
    - Right-click Computer → Properties
@@ -30,7 +30,7 @@ javac -version
 ### Ubuntu/Debian
 ```bash
 sudo apt-get update
-sudo apt-get install openjdk-11-jdk
+sudo apt-get install openjdk-17-jdk
 java -version
 ```
 
@@ -148,7 +148,7 @@ java-file-encryption/
 
 2. **Configure JDK**
    - File → Project Structure → Project
-   - Set Project SDK to JDK 11+
+   - Set Project SDK to JDK 17+
    - Click "Apply"
 
 3. **Run Application**
@@ -168,7 +168,7 @@ java-file-encryption/
 
 2. **Configure JDK**
    - Windows → Preferences → Java → Installed JREs
-   - Add JDK 11+ if not present
+   - Add JDK 17+ if not present
 
 3. **Run Application**
    - Right-click project → Run As → Java Application
@@ -329,7 +329,7 @@ Use appassembler-maven-plugin to create app bundle.
 
 Create `Dockerfile`:
 ```dockerfile
-FROM openjdk:11-jre
+FROM eclipse-temurin:17-jre
 COPY target/java-file-encryption-1.0.0.jar app.jar
 ENTRYPOINT ["java", "-jar", "app.jar"]
 ```
