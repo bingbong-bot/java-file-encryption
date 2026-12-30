@@ -1,11 +1,22 @@
 package com.filesecurity.ui;
 
+import com.filesecurity.core.FileVault;
+import com.filesecurity.persistence.AuditLogger;
+import com.filesecurity.security.RoleBasedAccessControl;
+import java.io.File;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.sql.SQLException;
+import java.util.Map;
 import javafx.application.Application;
 import javafx.geometry.Insets;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
+import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -15,10 +26,22 @@ import org.slf4j.LoggerFactory;
  */
 public class MainApplication extends Application {
     private static final Logger logger = LoggerFactory.getLogger(MainApplication.class);
+    private static final String USER = System.getProperty("user.name");
+    private final RoleBasedAccessControl accessControl = new RoleBasedAccessControl();
+    private AuditLogger auditLogger;
+    private Button encryptButton;
+    private Button decryptButton;
 
     @Override
     public void start(Stage primaryStage) {
         logger.info("Starting Java File Encryption Application");
+
+        try {
+            auditLogger = new AuditLogger(
+                    Paths.get(System.getProperty("user.home"), ".file-security-audit.db").toString());
+        } catch (SQLException e) {
+            logger.error("Audit logging is unavailable", e);
+        }
 
         primaryStage.setTitle("File Encryption and Security System");
         primaryStage.setWidth(900);
@@ -37,7 +60,7 @@ public class MainApplication extends Application {
         // Status bar
         Label statusBar = new Label("Ready");
         statusBar.setPadding(new Insets(10));
-        statusBar.setStyle("-fx-border-top: 1px solid #ccc;");
+        statusBar.setStyle("-fx-border-color: #ccc transparent transparent transparent;");
         root.setBottom(statusBar);
 
         Scene scene = new Scene(root);
@@ -63,6 +86,8 @@ public class MainApplication extends Application {
         Menu operationsMenu = new Menu("Operations");
         MenuItem encryptItem = new MenuItem("Encrypt File");
         MenuItem decryptItem = new MenuItem("Decrypt File");
+        encryptItem.setOnAction(e -> encryptButton.fire());
+        decryptItem.setOnAction(e -> decryptButton.fire());
         operationsMenu.getItems().addAll(encryptItem, decryptItem);
 
         // Help menu
@@ -126,11 +151,11 @@ public class MainApplication extends Application {
         filePanel.getChildren().addAll(filePathField, browseButton);
 
         HBox actionPanel = new HBox(10);
-        Button encryptButton = new Button("Encrypt");
+        encryptButton = new Button("Encrypt");
         encryptButton.setPrefWidth(100);
         encryptButton.setStyle("-fx-padding: 10;");
         
-        Button decryptButton = new Button("Decrypt");
+        decryptButton = new Button("Decrypt");
         decryptButton.setPrefWidth(100);
         decryptButton.setStyle("-fx-padding: 10;");
         
@@ -141,8 +166,51 @@ public class MainApplication extends Application {
         logArea.setEditable(false);
         logArea.setPrefHeight(300);
 
-        panel.getChildren().addAll(instructions, filePanel, actionPanel, new Separator(), logArea);
+        PasswordField passwordField = new PasswordField();
+        passwordField.setPromptText("Password (at least 8 characters)");
+
+        browseButton.setOnAction(e -> {
+            File file = new FileChooser().showOpenDialog(browseButton.getScene().getWindow());
+            if (file != null) {
+                filePathField.setText(file.getAbsolutePath());
+            }
+        });
+        encryptButton.setOnAction(e -> process(true, filePathField, passwordField, logArea));
+        decryptButton.setOnAction(e -> process(false, filePathField, passwordField, logArea));
+
+        panel.getChildren().addAll(instructions, filePanel, passwordField, actionPanel,
+                new Separator(), logArea);
         return panel;
+    }
+
+    private void process(boolean encrypting, TextField pathField, PasswordField passwordField,
+                         TextArea output) {
+        String path = pathField.getText();
+        char[] password = passwordField.getText().toCharArray();
+        if (path.isEmpty() || password.length < 8) {
+            output.appendText("Choose a file and enter a password of at least 8 characters.\n");
+            return;
+        }
+        String status = "FAILURE";
+        try {
+            Path result = encrypting
+                    ? FileVault.encrypt(Paths.get(path), password)
+                    : FileVault.decrypt(Paths.get(path), password);
+            status = "SUCCESS";
+            output.appendText("Saved " + result + "\n");
+        } catch (FileAlreadyExistsException e) {
+            output.appendText("Not overwritten, file already exists: " + e.getMessage() + "\n");
+        } catch (javax.crypto.AEADBadTagException e) {
+            output.appendText("Wrong password, or the file was altered.\n");
+        } catch (Exception e) {
+            logger.error("File operation failed", e);
+            output.appendText("Failed: " + e.getMessage() + "\n");
+        } finally {
+            passwordField.clear();
+        }
+        if (auditLogger != null) {
+            auditLogger.logEvent(USER, encrypting ? "ENCRYPT_FILE" : "DECRYPT_FILE", path, status, "");
+        }
     }
 
     /**
@@ -167,6 +235,10 @@ public class MainApplication extends Application {
 
         Button checkButton = new Button("Check Permissions");
         checkButton.setPrefWidth(150);
+
+        checkButton.setOnAction(e -> permissionArea.setText(accessControl
+                .getPermissions(RoleBasedAccessControl.Role.valueOf(roleCombo.getValue()))
+                .toString()));
 
         panel.getChildren().addAll(title, 
                 new Label("Select Role:"), roleCombo, 
@@ -196,6 +268,20 @@ public class MainApplication extends Application {
 
         HBox buttonPanel = new HBox(10);
         buttonPanel.getChildren().add(refreshButton);
+
+        refreshButton.setOnAction(e -> {
+            if (auditLogger == null) {
+                logArea.setText("Audit logging is unavailable");
+                return;
+            }
+            StringBuilder text = new StringBuilder();
+            for (Map<String, Object> entry : auditLogger.getAuditLogs(USER, 100)) {
+                text.append(entry.get("timestamp")).append("  ").append(entry.get("action"))
+                        .append("  ").append(entry.get("status")).append("  ")
+                        .append(entry.get("resource")).append('\n');
+            }
+            logArea.setText(text.length() == 0 ? "No audit logs available yet" : text.toString());
+        });
 
         panel.getChildren().addAll(title, logArea, buttonPanel);
         return panel;
