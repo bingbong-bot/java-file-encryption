@@ -68,7 +68,7 @@ public class AES256EngineTest {
         
         assertEquals(32, key1.length); // 256 bits = 32 bytes
         assertEquals(32, key2.length);
-        assertNotArrayEquals(key1, key2);
+        assertFalse(java.util.Arrays.equals(key1, key2));
     }
 
     @Test(expected = IllegalArgumentException.class)
