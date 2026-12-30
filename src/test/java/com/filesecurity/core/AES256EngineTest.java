@@ -36,9 +36,10 @@ public class AES256EngineTest {
         String encrypted2 = engine.encrypt(text);
         
         // Same text encrypted multiple times should produce different results
-        // (due to cipher state)
+        // (each call uses a new random IV)
         assertNotNull(encrypted1);
         assertNotNull(encrypted2);
+        assertNotEquals(encrypted1, encrypted2);
         
         assertEquals(text, engine.decrypt(encrypted1));
         assertEquals(text, engine.decrypt(encrypted2));
@@ -90,5 +91,12 @@ public class AES256EngineTest {
         String encrypted = engine.encrypt(unicodeText);
         String decrypted = engine.decrypt(encrypted);
         assertEquals(unicodeText, decrypted);
+    }
+
+    @Test(expected = javax.crypto.AEADBadTagException.class)
+    public void testTamperedDataIsRejected() throws Exception {
+        byte[] data = java.util.Base64.getDecoder().decode(engine.encrypt("Test message"));
+        data[data.length - 1] ^= 1;
+        engine.decryptFile(data);
     }
 }
